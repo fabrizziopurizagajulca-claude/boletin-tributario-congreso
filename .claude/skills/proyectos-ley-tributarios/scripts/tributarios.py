@@ -35,7 +35,7 @@ def fetch_proyectos(desde, hasta):
             for x in d["proyectos"]:
                 out.append({"numero": x["proyectoLey"], "fecha": x["fecPresentacion"][:10],
                             "titulo": x["titulo"] or "", "autor": x.get("autores") or x.get("desProponente") or "",
-                            "url": f"{PORTAL}/expediente/{x['perParId']}/{x['pleyNum']}?camara={cam}"})
+                            "url": f"{PORTAL}/#/{'diputados' if cam == 'D' else 'senado'}/expediente/{x['perParId']}/{x['pleyNum']}"})
             start += 100
             if start >= d["rowsTotal"] or not d["proyectos"]:
                 break
