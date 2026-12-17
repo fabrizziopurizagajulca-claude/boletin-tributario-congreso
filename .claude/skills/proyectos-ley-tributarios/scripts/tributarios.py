@@ -63,10 +63,20 @@ def send_email(to, subject, body_html):
         s.starttls(); s.login(os.environ["SMTP_USER"], os.environ["SMTP_PASS"])
         s.sendmail(m["From"], [to], m.as_string())
 
+def send_resend(to, subject, body_html):
+    """Envía por la API de Resend. La clave real la inyecta el proxy del entorno (RESEND_API_KEY puede ser ficticia)."""
+    payload = {"from": os.environ.get("RESEND_FROM", "Boletin Tributario <onboarding@resend.dev>"),
+               "to": [to], "subject": subject, "html": body_html}
+    r = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
+        headers={"Authorization": "Bearer " + os.environ.get("RESEND_API_KEY", "dummy"),
+                 "Content-Type": "application/json", "User-Agent": "boletin-tributario/1.0"})
+    with urllib.request.urlopen(r, timeout=30) as f:
+        print("Resend:", f.status, f.read().decode()[:200])
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fecha", default="hoy"); ap.add_argument("--dias", type=int, default=2)
-    ap.add_argument("--email"); a = ap.parse_args()
+    ap.add_argument("--email"); ap.add_argument("--resend-to"); a = ap.parse_args()
     hoy = dt.date.today() if a.fecha == "hoy" else dt.date.fromisoformat(a.fecha)
     desde = (hoy - dt.timedelta(days=a.dias - 1)).isoformat()
     kws = keywords()
@@ -77,6 +87,7 @@ def main():
     page = render(nuevos, hoy.isoformat())
     open(os.path.join(OUT, f"boletin-{hoy}.html"), "w", encoding="utf-8").write(page)
     json.dump(nuevos, open(os.path.join(OUT, "boletin.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if a.resend_to: send_resend(a.resend_to, f"Proyectos de ley tributarios {hoy} ({len(nuevos)})", page)
     if a.email: send_email(a.email, f"Proyectos de ley tributarios {hoy} ({len(nuevos)})", page)
     json.dump(sorted(seen | {p["numero"] for p in nuevos}), open(STATE, "w"))
     print(f"{len(nuevos)} proyectos tributarios nuevos -> {OUT}")
